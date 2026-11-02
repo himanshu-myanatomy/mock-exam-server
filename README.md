@@ -30,6 +30,7 @@ Small **React + Vite** app that acts like a minimal LMS: sign in, **Start test**
 | `applicationWhitelist` | Optional | Per-launch allowed process list (`Slack.exe`, `Brave.exe`, etc.). |
 | `allowExternalInputDevices` | Optional | Per-launch bool override for external keyboard/mouse policy. |
 | `requireWindowsLocationEnabled` | Optional | Per-launch bool override requiring Windows location access. |
+| `snapshotIntervalS` | Optional | Seconds between phone photos, a whole number from 5 to 60. Default 10. The form leaves it out when blank. Anything else answers `400`. |
 | `interviewSebSettings` | Optional | **Interview endpoint only** — browsing controls (`allowNewBrowserTab`, `restrictNavigationToAllowlist`, `websiteAllowlist`). |
 
 Optional fields exist on the backend (e.g. `subscriptionPlan`); see **ma-proctoring-backend** `src/controllers/v1/seb-register-launch/`.

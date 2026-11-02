@@ -101,6 +101,8 @@ function LmsStartPage() {
   const [allowExternalInputDevices, setAllowExternalInputDevices] = useState(true);
   const [allowUpload, setAllowUpload] = useState(false);
   const [requireWindowsLocationEnabled, setRequireWindowsLocationEnabled] = useState(false);
+  /** Blank: the field is left out and the backend uses its default (10 s). */
+  const [snapshotIntervalS, setSnapshotIntervalS] = useState('');
   const [allowNewBrowserTab, setAllowNewBrowserTab] = useState(false);
   const [restrictNavigationToAllowlist, setRestrictNavigationToAllowlist] = useState(false);
   const [websiteAllowlist, setWebsiteAllowlist] = useState([]);
@@ -223,6 +225,9 @@ function LmsStartPage() {
         allowUpload,
         requireWindowsLocationEnabled,
       };
+      if (snapshotIntervalS.trim()) {
+        payload.snapshotIntervalS = snapshotIntervalS.trim();
+      }
       if (assessmentKind === ASSESSMENT_KIND.INTERVIEW) {
         payload.interviewSebSettings = {
           allowNewBrowserTab,
@@ -635,6 +640,19 @@ function LmsStartPage() {
               />
               <span>Allow file uploads from the candidate's computer inside SEB</span>
             </label>
+          </div>
+          <div className="form-group">
+            <label className="form-label" htmlFor="snapshot-interval">Phone photo interval (seconds)</label>
+            {/* No min or max here: an out-of-range value reaches the backend, so its 400 can be tested from this form. */}
+            <input
+              id="snapshot-interval"
+              className="input"
+              type="number"
+              step="1"
+              placeholder="10 (default), allowed 5 to 60"
+              value={snapshotIntervalS}
+              onChange={(e) => setSnapshotIntervalS(e.target.value)}
+            />
           </div>
           <div className="form-group">
             <label className="form-label">Interview browsing settings</label>
