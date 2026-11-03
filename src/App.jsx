@@ -106,6 +106,8 @@ function LmsStartPage() {
   // means no recording whatever the org has configured.
   const [useMAProctoringCamera, setUseMAProctoringCamera] = useState(false);
   const [useMAProctoringScreenRecording, setUseMAProctoringScreenRecording] = useState(false);
+  // Seconds between two photos of one stream; the backend clamps it to 5-600.
+  const [snapshotIntervalSeconds, setSnapshotIntervalSeconds] = useState(30);
   const [allowNewBrowserTab, setAllowNewBrowserTab] = useState(false);
   const [restrictNavigationToAllowlist, setRestrictNavigationToAllowlist] = useState(false);
   const [websiteAllowlist, setWebsiteAllowlist] = useState([]);
@@ -230,6 +232,13 @@ function LmsStartPage() {
         useMAProctoringCamera,
         useMAProctoringScreenRecording,
       };
+      // Capture is photos only: when either stream is asked for, the launch is SEB-managed and takes
+      // periodic still photos of it (no video, no audio, no phone), as code-sandbox does.
+      if (useMAProctoringCamera || useMAProctoringScreenRecording) {
+        payload.nativeProctoringManaged = true;
+        payload.useMAProctoringSnapshots = true;
+        payload.snapshotIntervalSeconds = Math.min(Math.max(Math.round(Number(snapshotIntervalSeconds) || 30), 5), 600);
+      }
       if (assessmentKind === ASSESSMENT_KIND.INTERVIEW) {
         payload.interviewSebSettings = {
           allowNewBrowserTab,
@@ -651,7 +660,7 @@ function LmsStartPage() {
                 checked={useMAProctoringCamera}
                 onChange={(e) => setUseMAProctoringCamera(e.target.checked)}
               />
-              <span>Record the candidate's webcam inside SEB (with microphone audio)</span>
+              <span>Take photos of the candidate's webcam inside SEB</span>
             </label>
             <label className="checkbox-row">
               <input
@@ -659,11 +668,24 @@ function LmsStartPage() {
                 checked={useMAProctoringScreenRecording}
                 onChange={(e) => setUseMAProctoringScreenRecording(e.target.checked)}
               />
-              <span>Record the candidate's screen inside SEB</span>
+              <span>Take photos of the candidate's screen inside SEB</span>
             </label>
+            {useMAProctoringCamera || useMAProctoringScreenRecording ? (
+              <label className="checkbox-row">
+                <span>Photo every (seconds, 5-600)</span>
+                <input
+                  type="number"
+                  min={5}
+                  max={600}
+                  value={snapshotIntervalSeconds}
+                  onChange={(e) => setSnapshotIntervalSeconds(e.target.value)}
+                />
+              </label>
+            ) : null}
             <p className="form-hint">
-              Recorded as 10 second MP4 chunks and uploaded to the proctoring backend. Requires a
-              desktop client that supports MA capture; older clients ignore these keys.
+              Still JPEG photos taken at the interval above and uploaded to the proctoring backend; no
+              video, no audio and no phone. Requires a desktop client that supports MA capture; older
+              clients ignore these keys.
             </p>
           </div>
           <div className="form-group">
@@ -754,7 +776,7 @@ function LmsStartPage() {
         </div>
       </div>
 
-      <RecordingReviewPanel
+      <PhotoReviewPanel
         sebBaseUrl={SEB_SERVER_URL.replace(/\/$/, '')}
         apiKey={apiKey}
         candidateEmail={candidateEmail}
@@ -768,19 +790,14 @@ function LmsStartPage() {
 }
 
 /**
- * The client side of recording review: calls 2 and 3 of the integration contract, exactly as a
- * real LMS admin screen would. Call 2 says which streams exist, call 3 mints one single-use link
- * per stream.
- *
- * The links are opened with window.open, never rendered into an iframe — playback access rides on
- * a cookie that browsers strip from third-party frames, so an embedded player shows black.
+ * The client side of photo review: what a real LMS admin screen does after the exam. One call to
+ * GET /api/v1/org/proctor/photos returns every webcam and screen photo of the attempt, each with a
+ * short-lived signed read URL the browser loads directly (plain JPEGs, so no watch link or player).
  */
-function RecordingReviewPanel({ sebBaseUrl, apiKey, candidateEmail, clientAssessmentId, attemptNumber }) {
-  const [recordings, setRecordings] = useState(null);
+function PhotoReviewPanel({ sebBaseUrl, apiKey, candidateEmail, clientAssessmentId, attemptNumber }) {
+  const [result, setResult] = useState(null);
   const [reviewStatus, setReviewStatus] = useState('');
-  const [busyStream, setBusyStream] = useState('');
   const [isChecking, setIsChecking] = useState(false);
-  const [lastLinks, setLastLinks] = useState({});
 
   const identity = {
     candidateEmail: String(candidateEmail || '').trim().toLowerCase(),
@@ -799,22 +816,21 @@ function RecordingReviewPanel({ sebBaseUrl, apiKey, candidateEmail, clientAssess
     }
   }
 
-  async function checkRecordings() {
+  async function checkPhotos() {
     if (!identityReady) {
       setReviewStatus('Fill in api key, candidate email, assessment id and attempt number first.');
       return;
     }
     setIsChecking(true);
-    setRecordings(null);
-    setLastLinks({});
-    setReviewStatus('Checking what was recorded...');
+    setResult(null);
+    setReviewStatus('Loading the photos...');
     try {
       const query = new URLSearchParams({
         candidateEmail: identity.candidateEmail,
         clientAssessmentId: identity.clientAssessmentId,
         attemptNumber: String(identity.attemptNumber),
       });
-      const response = await fetch(`${sebBaseUrl}/api/v1/org/proctor/recordings?${query}`, {
+      const response = await fetch(`${sebBaseUrl}/api/v1/org/proctor/photos?${query}`, {
         headers: { 'x-org-api-key': apiKey.trim() },
       });
       const data = await readJson(response);
@@ -822,13 +838,17 @@ function RecordingReviewPanel({ sebBaseUrl, apiKey, candidateEmail, clientAssess
         setReviewStatus(data.error || `Lookup failed (${response.status}).`);
         return;
       }
-      setRecordings(data);
-      const available = ['screen', 'webcam'].filter((name) => data?.recordings?.[name]?.available);
-      setReviewStatus(
-        available.length
-          ? `Found: ${available.join(' and ')}. Playback mode: ${data.playbackMode || 'proxied'}.`
-          : 'Nothing was recorded for this attempt. Check the recording flags in the register response.'
-      );
+      setResult(data);
+      if (data.storageConfigured === false) {
+        setReviewStatus('Photo storage is not configured on this backend.');
+      } else if (!data.total) {
+        setReviewStatus('No photos were taken for this attempt. Check the capture flags in the register response.');
+      } else {
+        setReviewStatus(
+          `${data.counts?.webcam || 0} webcam and ${data.counts?.screen || 0} screen photos` +
+            (data.truncated ? ` (showing the newest ${data.photos.length} of ${data.total}).` : '.')
+        );
+      }
     } catch (error) {
       setReviewStatus(`Could not reach the backend: ${error.message}`);
     } finally {
@@ -836,89 +856,51 @@ function RecordingReviewPanel({ sebBaseUrl, apiKey, candidateEmail, clientAssess
     }
   }
 
-  async function openWatchLink(stream) {
-    setBusyStream(stream);
-    setReviewStatus(`Requesting a ${stream} link...`);
-    try {
-      const response = await fetch(`${sebBaseUrl}/api/v1/org/proctor/recordings/watch-link`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-org-api-key': apiKey.trim() },
-        body: JSON.stringify({ ...identity, stream, ttlMinutes: 120 }),
-      });
-      const data = await readJson(response);
-      if (!response.ok) {
-        setReviewStatus(data.error || `Could not mint a ${stream} link (${response.status}).`);
-        return;
-      }
-      setLastLinks((previous) => ({ ...previous, [stream]: data }));
-      // A new tab, never an iframe: the playback cookie would be stripped as third-party.
-      window.open(data.url, '_blank', 'noopener');
-      setReviewStatus(`Opened the ${stream} recording. Link expires ${new Date(data.expiresAt).toLocaleTimeString()}.`);
-    } catch (error) {
-      setReviewStatus(`Could not reach the backend: ${error.message}`);
-    } finally {
-      setBusyStream('');
-    }
-  }
-
-  function renderStream(name, label) {
-    const info = recordings?.recordings?.[name];
-    if (!info) return null;
-    if (!info.available) {
-      return (
-        <li key={name} style={{ marginBottom: '0.5rem', color: '#6b7280' }}>
-          <strong>{label}:</strong> not recorded
-        </li>
-      );
-    }
-    // A short QA recording is often under a minute, and "~0 min" reads like a failure.
-    const seconds = info.durationSec || 0;
-    const length = seconds < 90 ? `${seconds}s` : `~${Math.round(seconds / 60)} min`;
-    const link = lastLinks[name];
+  function renderStream(stream, label) {
+    const photos = (result?.photos || []).filter((photo) => photo.stream === stream);
+    if (!photos.length) return null;
     return (
-      <li key={name} style={{ marginBottom: '0.5rem' }}>
-        <strong>{label}:</strong> {info.segments} segments, {length}
-        {info.sessions > 1 ? ` (${info.sessions - 1} relaunch)` : ''}{' '}
-        <button
-          type="button"
-          className="btn btn-secondary"
-          onClick={() => openWatchLink(name)}
-          disabled={busyStream === name}
-        >
-          {busyStream === name ? 'Opening...' : `Watch ${label.toLowerCase()}`}
-        </button>
-        {link ? (
-          <div style={{ fontSize: '0.8rem', marginTop: '0.25rem' }}>
-            <a href={link.url} target="_blank" rel="noopener noreferrer">
-              reopen link
-            </a>{' '}
-            <span style={{ color: '#6b7280' }}>(single use - already spent once)</span>
-          </div>
-        ) : null}
-      </li>
+      <div key={stream} style={{ marginTop: '1rem' }}>
+        <strong>{label}</strong> ({photos.length})
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.5rem' }}>
+          {photos.map((photo) => (
+            <a key={photo.url} href={photo.url} target="_blank" rel="noopener noreferrer" title={photo.takenAt}>
+              <img
+                src={photo.url}
+                alt={`${label} at ${photo.takenAt}`}
+                loading="lazy"
+                style={{ width: 160, height: 100, objectFit: 'cover', borderRadius: 4, background: '#e5e7eb' }}
+              />
+              <div style={{ fontSize: '0.7rem', color: '#6b7280' }}>
+                {new Date(photo.takenAt).toLocaleTimeString()}
+              </div>
+            </a>
+          ))}
+        </div>
+      </div>
     );
   }
 
   return (
     <div className="card">
-      <h2 className="card-title">Review recordings</h2>
+      <h2 className="card-title">Review photos</h2>
       <p className="card-lead">
-        What a client admin screen does after the exam: ask which streams exist, then open one
-        single-use link per stream. Screen and webcam are separate recordings.
+        What a client admin screen does after the exam: ask for the photos of the attempt. Webcam and
+        screen photos are listed separately, oldest first; click one to open it full size.
       </p>
       <button
         type="button"
         className="btn btn-primary"
-        onClick={checkRecordings}
+        onClick={checkPhotos}
         disabled={isChecking || !identityReady}
       >
-        {isChecking ? 'Checking...' : 'Check recordings for this attempt'}
+        {isChecking ? 'Loading...' : 'Load photos for this attempt'}
       </button>
-      {recordings ? (
-        <ul style={{ margin: '1rem 0 0', paddingLeft: '1.25rem' }}>
-          {renderStream('screen', 'Screen')}
+      {result ? (
+        <div>
           {renderStream('webcam', 'Webcam')}
-        </ul>
+          {renderStream('screen', 'Screen')}
+        </div>
       ) : null}
       <div role="status" aria-live="polite" className="status-area">
         {reviewStatus}
