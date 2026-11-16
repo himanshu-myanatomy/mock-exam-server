@@ -148,7 +148,7 @@ function LmsStartPage() {
     }
   }
 
-  async function startExam(e) {
+  async function startExam(e, scheme = 'mapits') {
     e?.preventDefault();
     if (!apiKey?.trim()) {
       setExamStatus('Please enter the api key (org key for backend service).');
@@ -268,7 +268,7 @@ function LmsStartPage() {
         return;
       }
 
-      requestMaprAutoLaunch(embeddedMapr?.base64);
+      requestMaprAutoLaunch(embeddedMapr?.base64, scheme);
       if (proctorRequired) {
         setExamStatus(
           'Launch registered and MA-Proctoring launch requested automatically from API mapr data. Strict proctoring continues inside MA-Proctoring (mobile / QR when the exam session starts). Candidate will be flagged if mobile proctoring stays offline for 30 seconds.'
@@ -289,14 +289,15 @@ function LmsStartPage() {
     }
   }
 
-  function requestMaprAutoLaunch(base64) {
+  function requestMaprAutoLaunch(base64, scheme = 'mapits') {
     const mime = 'application/mapr';
     if (!base64) return;
 
-    // MA Proctoring registers mapit:// and mapits:// handlers on Windows.
+    // MA Proctoring registers mapit:// and mapits:// handlers on Windows;
+    // the Iris Proctonal build registers iris:// and iriss:// instead.
     // Triggering one of those URLs lets us start the app without requiring
     // users to manually open the downloaded .mapr file.
-    const launchUrl = `mapits://${mime};base64,${base64}`;
+    const launchUrl = `${scheme}://${mime};base64,${base64}`;
     const launchAnchor = document.createElement('a');
     launchAnchor.href = launchUrl;
     launchAnchor.rel = 'noopener';
@@ -731,6 +732,22 @@ function LmsStartPage() {
           </label>
           <button type="submit" className="btn btn-primary btn-block" disabled={isStartingSeb}>
             {isStartingSeb ? 'Starting…' : 'Start test'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-block"
+            disabled={isStartingSeb}
+            onClick={(e) => startExam(e, 'iris')}
+          >
+            Start test (iris://)
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary btn-block"
+            disabled={isStartingSeb}
+            onClick={(e) => startExam(e, 'iriss')}
+          >
+            Start test (iriss://)
           </button>
         </form>
         <div
