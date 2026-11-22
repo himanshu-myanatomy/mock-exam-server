@@ -260,7 +260,7 @@ function LmsStartPage() {
         return;
       }
 
-      setSealedMapr(registerData?.maprSealed?.content ? registerData.maprSealed : null);
+      setSealedMapr(registerData?.maprSealed?.dataUrl ? registerData.maprSealed : null);
       const proctorRequired = Boolean(registerData?.proctoring?.required);
       const embeddedMapr = registerData?.mapr;
       if (!embeddedMapr?.base64) {
@@ -290,19 +290,6 @@ function LmsStartPage() {
       clearTimeout(timeoutId);
       setIsStartingSeb(false);
     }
-  }
-
-  /** Backup: hand the candidate the sealed file. It holds no config, so it is safe to save; MA Proctoring redeems it. */
-  function downloadSealedMapr() {
-    if (!sealedMapr?.content) return;
-    const url = URL.createObjectURL(new Blob([sealedMapr.content], { type: 'application/mapr' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = sealedMapr.filename || 'MA-Proctoring-Test.mapr';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
   }
 
   function requestMaprAutoLaunch(base64, scheme = 'mapits') {
@@ -776,10 +763,11 @@ function LmsStartPage() {
         {sealedMapr ? (
           <p className="form-hint">
             MA Proctoring did not open?{' '}
-            <button type="button" className="link-download" onClick={downloadSealedMapr}>
+            {/* The whole client-side change: one link built from register-launch's maprSealed. */}
+            <a className="link-download" href={sealedMapr.dataUrl} download={sealedMapr.filename}>
               Download the test file
-            </button>{' '}
-            and double-click it. It works once, on this computer, for a few minutes.
+            </a>{' '}
+            and double-click it. It works on this computer only, for one hour.
           </p>
         ) : null}
       </div>
