@@ -105,6 +105,9 @@ function LmsStartPage() {
   const [requireWindowsLocationEnabled, setRequireWindowsLocationEnabled] = useState(false);
   /** Blank: the field is left out and the backend uses its default (10 s). */
   const [snapshotIntervalS, setSnapshotIntervalS] = useState('');
+  const [useMAProctoringCamera, setUseMAProctoringCamera] = useState(true);
+  const [useMAProctoringSnapshots, setUseMAProctoringSnapshots] = useState(true);
+  const [capturePhotoIntervalSeconds, setCapturePhotoIntervalSeconds] = useState('10');
   const [allowNewBrowserTab, setAllowNewBrowserTab] = useState(false);
   const [restrictNavigationToAllowlist, setRestrictNavigationToAllowlist] = useState(false);
   const [websiteAllowlist, setWebsiteAllowlist] = useState([]);
@@ -226,7 +229,13 @@ function LmsStartPage() {
         allowExternalInputDevices,
         allowUpload,
         requireWindowsLocationEnabled,
+        useMAProctoringCamera,
+        useMAProctoringSnapshots,
       };
+      if (capturePhotoIntervalSeconds.trim()) {
+        const parsedInterval = Math.max(5, Number(capturePhotoIntervalSeconds.trim()) || 5);
+        payload.snapshotIntervalSeconds = parsedInterval;
+      }
       if (snapshotIntervalS.trim()) {
         payload.snapshotIntervalS = snapshotIntervalS.trim();
       }
@@ -578,6 +587,43 @@ function LmsStartPage() {
               />
               <span>External webcam</span>
             </label>
+          </div>
+          <div className="form-group">
+            <label className="form-label">Desktop &amp; screen capture</label>
+            <p className="form-hint" style={{ marginTop: '0.25rem' }}>
+              Sent in <code>register-launch</code>. Requires org entitlement on <code>/admin/seb-recording</code>.
+            </p>
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={useMAProctoringCamera}
+                onChange={(e) => setUseMAProctoringCamera(e.target.checked)}
+              />
+              <span>Webcam photos (<code>useMAProctoringCamera</code>)</span>
+            </label>
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={useMAProctoringSnapshots}
+                onChange={(e) => setUseMAProctoringSnapshots(e.target.checked)}
+              />
+              <span>Screen photos (<code>useMAProctoringSnapshots</code>)</span>
+            </label>
+            <div style={{ marginTop: '0.5rem' }}>
+              <label className="form-label" htmlFor="capture-photo-interval" style={{ fontSize: '0.85rem' }}>
+                Screenshot interval (seconds, min 5s)
+              </label>
+              <input
+                id="capture-photo-interval"
+                className="input"
+                type="number"
+                min={5}
+                max={600}
+                value={capturePhotoIntervalSeconds}
+                onChange={(e) => setCapturePhotoIntervalSeconds(e.target.value)}
+                placeholder="10"
+              />
+            </div>
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="lms-app-whitelist">
