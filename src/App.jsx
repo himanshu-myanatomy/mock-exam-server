@@ -10,7 +10,7 @@ const DEFAULT_API_KEY =
   'none';
 /** Candidate/session-specific launch URL — same contract as real LMS (deep link, signed URL, etc.) */
 const DEFAULT_LAUNCH_URL =
-  import.meta.env.VITE_LAUNCH_URL || import.meta.env.VITE_EXAM_URL || '';
+  import.meta.env.VITE_LAUNCH_URL || import.meta.env.VITE_EXAM_URL || 'https://wfm.unitalent.ai';
 /** Catalog assessment id — any string; must match Exam.clientAssessmentId in seb-server when set */
 const DEFAULT_CLIENT_ASSESSMENT_ID =
   import.meta.env.VITE_CLIENT_ASSESSMENT_ID || import.meta.env.VITE_EXAM_ID || 'none-direct-exam';
@@ -45,10 +45,14 @@ function buildFeatureWhitelistEntryFromEnv(raw) {
 const DEFAULT_FEATURE_WHITELIST_ENTRY = buildFeatureWhitelistEntryFromEnv(
   import.meta.env.VITE_FEATURE_WHITELIST
 );
-const DEFAULT_APPLICATION_WHITELIST = String(import.meta.env.VITE_APPLICATION_WHITELIST || '')
+const envApplicationWhitelist = String(import.meta.env.VITE_APPLICATION_WHITELIST || '')
   .split(',')
   .map((entry) => entry.trim())
   .filter(Boolean);
+const DEFAULT_APPLICATION_WHITELIST =
+  envApplicationWhitelist.length > 0
+    ? envApplicationWhitelist
+    : ['Claude', 'Brave', 'Antigravity', 'Google Chrome', 'Terminal'];
 
 function decodeJwtPayload(token) {
   try {
@@ -105,6 +109,7 @@ function LmsStartPage() {
   const [requireWindowsLocationEnabled, setRequireWindowsLocationEnabled] = useState(false);
   /** Blank: the field is left out and the backend uses its default (10 s). */
   const [snapshotIntervalS, setSnapshotIntervalS] = useState('');
+  const [enableAudioDetection, setEnableAudioDetection] = useState(false);
   const [useMAProctoringCamera, setUseMAProctoringCamera] = useState(true);
   const [useMAProctoringSnapshots, setUseMAProctoringSnapshots] = useState(true);
   const [capturePhotoIntervalSeconds, setCapturePhotoIntervalSeconds] = useState('10');
@@ -231,6 +236,7 @@ function LmsStartPage() {
         requireWindowsLocationEnabled,
         useMAProctoringCamera,
         useMAProctoringSnapshots,
+        enableAudioDetection,
       };
       if (capturePhotoIntervalSeconds.trim()) {
         const parsedInterval = Math.max(5, Number(capturePhotoIntervalSeconds.trim()) || 5);
@@ -467,16 +473,23 @@ function LmsStartPage() {
             <label className="form-label" htmlFor="lms-launch-url">
               Launch URL (this attempt only)
             </label>
-            <input
-              id="lms-launch-url"
-              className="input"
-              type="text"
-              inputMode="url"
-              autoComplete="url"
-              placeholder="https://your-lms/…/attempt-specific-link"
-              value={launchUrl}
-              onChange={(e) => setLaunchUrl(e.target.value)}
-            />
+            <div style={{ display: 'flex', gap: '0.5rem' }}>
+              <input
+                id="lms-launch-url"
+                className="input"
+                type="text"
+                inputMode="url"
+                autoComplete="url"
+                placeholder="https://your-lms/…/attempt-specific-link"
+                value={launchUrl}
+                onChange={(e) => setLaunchUrl(e.target.value)}
+              />
+              {launchUrl ? (
+                <button type="button" className="btn btn-secondary" onClick={() => setLaunchUrl('')}>
+                  Delete
+                </button>
+              ) : null}
+            </div>
           </div>
           <div className="form-group">
             <label className="form-label" htmlFor="lms-client-assessment-id">
@@ -650,6 +663,11 @@ function LmsStartPage() {
               <button type="button" className="btn btn-secondary" onClick={addApplication}>
                 Add
               </button>
+              {applicationWhitelist.length > 0 ? (
+                <button type="button" className="btn btn-secondary" onClick={() => setApplicationWhitelist([])}>
+                  Delete all
+                </button>
+              ) : null}
             </div>
             {applicationWhitelist.length > 0 ? (
               <ul style={{ margin: '0.5rem 0 0', paddingLeft: '1.25rem' }}>
@@ -703,6 +721,14 @@ function LmsStartPage() {
               value={snapshotIntervalS}
               onChange={(e) => setSnapshotIntervalS(e.target.value)}
             />
+            <label className="checkbox-row" style={{ marginTop: '0.5rem' }}>
+              <input
+                type="checkbox"
+                checked={enableAudioDetection}
+                onChange={(e) => setEnableAudioDetection(e.target.checked)}
+              />
+              <span>Enable phone audio &amp; voice detection (<code>enableAudioDetection</code>)</span>
+            </label>
           </div>
           <div className="form-group">
             <label className="form-label">Interview browsing settings</label>
