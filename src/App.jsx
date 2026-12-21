@@ -112,6 +112,8 @@ function LmsStartPage() {
   const [enableAudioDetection, setEnableAudioDetection] = useState(false);
   const [useMAProctoringCamera, setUseMAProctoringCamera] = useState(true);
   const [useMAProctoringSnapshots, setUseMAProctoringSnapshots] = useState(true);
+  /** Webcam AI for this test only (needs webcam photos on and MyAnatomy's rollout for the org). */
+  const [webcamProctoringAnalysis, setWebcamProctoringAnalysis] = useState(false);
   const [capturePhotoIntervalSeconds, setCapturePhotoIntervalSeconds] = useState('10');
   const [allowNewBrowserTab, setAllowNewBrowserTab] = useState(false);
   const [restrictNavigationToAllowlist, setRestrictNavigationToAllowlist] = useState(false);
@@ -236,6 +238,7 @@ function LmsStartPage() {
         requireWindowsLocationEnabled,
         useMAProctoringCamera,
         useMAProctoringSnapshots,
+        webcamProctoringAnalysis,
         enableAudioDetection,
       };
       if (capturePhotoIntervalSeconds.trim()) {
@@ -621,6 +624,14 @@ function LmsStartPage() {
                 onChange={(e) => setUseMAProctoringSnapshots(e.target.checked)}
               />
               <span>Screen photos (<code>useMAProctoringSnapshots</code>)</span>
+            </label>
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={webcamProctoringAnalysis}
+                onChange={(e) => setWebcamProctoringAnalysis(e.target.checked)}
+              />
+              <span>Webcam AI analysis for this test (<code>webcamProctoringAnalysis</code>, needs webcam photos)</span>
             </label>
             <div style={{ marginTop: '0.5rem' }}>
               <label className="form-label" htmlFor="capture-photo-interval" style={{ fontSize: '0.85rem' }}>
