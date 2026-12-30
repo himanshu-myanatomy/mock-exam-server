@@ -1,13 +1,24 @@
 import { useState, useEffect } from 'react';
 import { PLAN_TYPE, resolvePlanType, parsePlanType } from './constants.js';
 
+const QA_DEFAULT_API_KEY = 'himanshu-41j5';
+
+function isQaBackendUrl(rawUrl) {
+  try {
+    const { hostname } = new URL(rawUrl);
+    return hostname === 'qa-ma-proctoring-api.mymapit.com' || hostname.startsWith('qa-');
+  } catch {
+    return false;
+  }
+}
+
 const SEB_SERVER_URL = import.meta.env.VITE_SEB_SERVER_URL || 'http://localhost:4000';
 /** Default for the API key field — user input overrides at submit time. */
 const DEFAULT_API_KEY =
   import.meta.env.VITE_API_KEY ||
   import.meta.env.VITE_ORG_API_KEY ||
   import.meta.env.VITE_ORG_SLUG ||
-  'none';
+  (isQaBackendUrl(SEB_SERVER_URL) ? QA_DEFAULT_API_KEY : 'none');
 /** Candidate/session-specific launch URL — same contract as real LMS (deep link, signed URL, etc.) */
 const DEFAULT_LAUNCH_URL =
   import.meta.env.VITE_LAUNCH_URL || import.meta.env.VITE_EXAM_URL || 'https://wfm.unitalent.ai';
