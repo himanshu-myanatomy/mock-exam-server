@@ -63,7 +63,22 @@ const envApplicationWhitelist = String(import.meta.env.VITE_APPLICATION_WHITELIS
 const DEFAULT_APPLICATION_WHITELIST =
   envApplicationWhitelist.length > 0
     ? envApplicationWhitelist
-    : ['Claude', 'Brave', 'Antigravity', 'Google Chrome', 'Terminal', 'capyUs', 'capy'];
+    : [
+        'Claude',
+        'Brave',
+        'Antigravity',
+        'Google Chrome',
+        'Terminal',
+        'capyUs',
+        'capy',
+        'Windscribe',
+        'windscribeamneziawg',
+        'windscribeopenvpn',
+        'windscribewstunnel',
+        'windscribectrld',
+        'com.windscribe.helper.macos',
+        'com.windscribe.client.splittunnelextension',
+      ];
 
 function decodeJwtPayload(token) {
   try {
