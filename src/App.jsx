@@ -52,7 +52,7 @@ const envApplicationWhitelist = String(import.meta.env.VITE_APPLICATION_WHITELIS
 const DEFAULT_APPLICATION_WHITELIST =
   envApplicationWhitelist.length > 0
     ? envApplicationWhitelist
-    : ['Claude', 'Brave', 'Antigravity', 'Google Chrome', 'Terminal'];
+    : ['Claude', 'Brave', 'Antigravity', 'Google Chrome', 'Terminal', 'capyUs', 'capy'];
 
 function decodeJwtPayload(token) {
   try {
